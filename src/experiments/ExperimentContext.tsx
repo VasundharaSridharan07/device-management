@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
-import type { NavItemId } from '../modules/device-management/nav';
+import type { ProductId } from '../products';
 import {
+  createDefaultExperimentConfig,
   loadExperimentConfig,
+  orderedProductSideNav,
   saveExperimentConfig,
   type ExperimentConfig,
   type InventoryViewId,
@@ -15,7 +17,8 @@ type ExperimentContextValue = {
   setPersona: (persona: PersonaId) => void;
   setManageProjects: (variant: ManageProjectsVariantId) => void;
   setInventoryView: (inventoryView: InventoryViewId) => void;
-  setSideNav: (sideNav: NavItemId[]) => void;
+  setSideNav: (productId: ProductId, sideNav: readonly string[]) => void;
+  resetExperimentConfig: () => void;
 };
 
 const ExperimentContext = createContext<ExperimentContextValue | null>(null);
@@ -38,30 +41,72 @@ export function ExperimentProvider({ children }: { children: ReactNode }) {
     [update],
   );
 
-  const setManageProjects = useCallback(
-    (manageProjects: ManageProjectsVariantId) => {
-      update({ manageProjects });
-    },
-    [update],
-  );
+  const setManageProjects = useCallback((manageProjects: ManageProjectsVariantId) => {
+    setConfig((current) => {
+      const next: ExperimentConfig = {
+        ...current,
+        products: {
+          ...current.products,
+          'device-management': {
+            ...current.products['device-management'],
+            manageProjects,
+          },
+        },
+      };
+      saveExperimentConfig(next);
+      return next;
+    });
+  }, []);
 
-  const setInventoryView = useCallback(
-    (inventoryView: InventoryViewId) => {
-      update({ inventoryView });
-    },
-    [update],
-  );
+  const setInventoryView = useCallback((inventoryView: InventoryViewId) => {
+    setConfig((current) => {
+      const next: ExperimentConfig = {
+        ...current,
+        products: {
+          ...current.products,
+          'device-management': {
+            ...current.products['device-management'],
+            inventoryView,
+          },
+        },
+      };
+      saveExperimentConfig(next);
+      return next;
+    });
+  }, []);
 
-  const setSideNav = useCallback(
-    (sideNav: NavItemId[]) => {
-      update({ sideNav });
-    },
-    [update],
-  );
+  const setSideNav = useCallback((productId: ProductId, sideNav: readonly string[]) => {
+    const ordered = orderedProductSideNav(productId, sideNav);
+    setConfig((current) => {
+      const product = current.products[productId];
+      const next: ExperimentConfig = {
+        ...current,
+        products: {
+          ...current.products,
+          [productId]: { ...product, sideNav: ordered },
+        },
+      };
+      saveExperimentConfig(next);
+      return next;
+    });
+  }, []);
+
+  const resetExperimentConfig = useCallback(() => {
+    const next = createDefaultExperimentConfig();
+    saveExperimentConfig(next);
+    setConfig(next);
+  }, []);
 
   const value = useMemo(
-    () => ({ config, setPersona, setManageProjects, setInventoryView, setSideNav }),
-    [config, setInventoryView, setManageProjects, setPersona, setSideNav],
+    () => ({
+      config,
+      setPersona,
+      setManageProjects,
+      setInventoryView,
+      setSideNav,
+      resetExperimentConfig,
+    }),
+    [config, resetExperimentConfig, setInventoryView, setManageProjects, setPersona, setSideNav],
   );
 
   return <ExperimentContext.Provider value={value}>{children}</ExperimentContext.Provider>;

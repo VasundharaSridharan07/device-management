@@ -4,7 +4,6 @@ import {
   ModusWcLogo,
   ModusWcNavbar,
   ModusWcPanel,
-  ModusWcThemeSwitcher,
   ModusWcTypography,
 } from '@trimble-oss/moduswebcomponents-react';
 import { useState } from 'react';
@@ -25,10 +24,16 @@ const PRODUCT_EMBLEM: Record<ProductId, LogoName> = {
 type AppNavbarProps = {
   isWide: boolean;
   productLabel: string;
+  showMainMenu?: boolean;
   onToggleNav: () => void;
 };
 
-export function AppNavbar({ isWide, productLabel, onToggleNav }: AppNavbarProps) {
+export function AppNavbar({
+  isWide,
+  productLabel,
+  showMainMenu = true,
+  onToggleNav,
+}: AppNavbarProps) {
   const navigate = useNavigate();
   const { config } = useExperiment();
   const userCard = personaById(config.persona).user;
@@ -46,7 +51,7 @@ export function AppNavbar({ isWide, productLabel, onToggleNav }: AppNavbarProps)
         apps: true,
         help: isWide,
         logo: true,
-        mainMenu: true,
+        mainMenu: showMainMenu,
         notifications: isWide,
         search: isWide,
         searchInput: false,
@@ -108,7 +113,6 @@ export function AppNavbar({ isWide, productLabel, onToggleNav }: AppNavbarProps)
       </div>
       <div slot="end" className="flex items-center gap-1">
         <PrototypeConfig />
-        <ModusWcThemeSwitcher aria-label="Theme" />
       </div>
     </ModusWcNavbar>
   );

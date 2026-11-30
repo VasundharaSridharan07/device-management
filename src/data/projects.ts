@@ -60,14 +60,15 @@ export const PROJECT_RECORDS: ProjectRecord[] = projectRecords.map((record) => {
 
 export const ACCOUNT_NAME = 'Sanderson Account';
 
-/**
- * Placeholder until the project management application URL is supplied.
- * View links open `${PROJECT_VIEW_URL}/${projectId}` in a new tab.
- */
-export const PROJECT_VIEW_URL = 'https://example.com/projects';
-
+/** Absolute URL for the Connect project data page, opened in a new tab. */
 export function projectViewUrl(projectId: string): string {
-  return `${PROJECT_VIEW_URL}/${encodeURIComponent(projectId)}`;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const path = `${base}/connect/${encodeURIComponent(projectId)}/data`;
+  if (typeof window === 'undefined') {
+    return path;
+  }
+
+  return new URL(path, window.location.origin).href;
 }
 
 /**

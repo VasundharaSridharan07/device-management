@@ -55,7 +55,7 @@ export function DevicesPage() {
   const location = useLocation();
   const { config } = useExperiment();
   const admin = canAdministerDevices(config.persona);
-  const assetViewsEnabled = showsAssetView(config.inventoryView);
+  const assetViewsEnabled = showsAssetView(config.products['device-management'].inventoryView);
   const persona = personaById(config.persona);
   const { assets, projects } = useFleet();
   const [groups, setGroups] = useState<DeviceGroup[]>(INITIAL_GROUPS);

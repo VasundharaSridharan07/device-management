@@ -59,7 +59,7 @@ export function MapPage() {
   const navigate = useNavigate();
   const fleet = useFleet();
   const { config } = useExperiment();
-  const assetViewsEnabled = showsAssetView(config.inventoryView);
+  const assetViewsEnabled = showsAssetView(config.products['device-management'].inventoryView);
   const [restored] = useState(() => readMapSession());
   const mapRef = useRef<MapCanvasHandle>(null);
   const searchRef = useRef<HTMLModusWcTextInputElement>(null);

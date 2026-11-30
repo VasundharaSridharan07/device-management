@@ -25,8 +25,8 @@ type AppSideNavProps = {
   activeProductId: string;
   menuLabel: string;
   items: readonly SideNavItem[];
-  /** Device Management items outside this set stay mounted and are hidden. */
-  visibleValues?: ReadonlySet<string>;
+  /** Items outside the set for their product stay mounted and are hidden. */
+  visibleByProduct?: ReadonlyMap<string, ReadonlySet<string>>;
   onExpandedChange: (expanded: boolean) => void;
 };
 
@@ -37,7 +37,7 @@ export function AppSideNav({
   activeProductId,
   menuLabel,
   items,
-  visibleValues,
+  visibleByProduct,
   onExpandedChange,
 }: AppSideNavProps) {
   const navigate = useNavigate();
@@ -92,9 +92,7 @@ export function AppSideNav({
             {items.map((item) => {
               const inProduct = item.productId === activeProductId;
               const allowed =
-                item.productId !== 'device-management' ||
-                !visibleValues ||
-                visibleValues.has(item.value);
+                !visibleByProduct || visibleByProduct.get(item.productId)?.has(item.value) === true;
               const shown = inProduct && allowed;
               return (
                 <ModusWcMenuItem

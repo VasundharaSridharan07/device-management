@@ -62,7 +62,7 @@ export function DeviceProjects({
   const { config } = useExperiment();
   const coupledAsset = useFleet().assetForDevice(deviceId);
   const canManage = canAdministerDevices(config.persona);
-  const variant = manageProjectsVariant(config.manageProjects);
+  const variant = manageProjectsVariant(config.products['device-management'].manageProjects);
   const cleanup = variant.id === 'option-01';
   const [locationId, setLocationId] = useState(serverLocationId);
   const [assignedQuery, setAssignedQuery] = useState('');
