@@ -44,7 +44,7 @@ export function AssetProjects({ asset }: AssetProjectsProps) {
   const { projects, addAssetProjects, removeAssetProject } = useFleet();
   const { config } = useExperiment();
   const canManage = canAdministerDevices(config.persona);
-  const variant = manageProjectsVariant(config.manageProjects);
+  const variant = manageProjectsVariant(config.products['device-management'].manageProjects);
   const cleanup = variant.id === 'option-01';
   const home = serverLocationForDevices(asset.deviceIds);
   const [locationId, setLocationId] = useState<string>(home.locationId);

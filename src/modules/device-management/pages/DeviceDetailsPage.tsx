@@ -28,7 +28,7 @@ export function DeviceDetailsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { config } = useExperiment();
-  const assetViewsEnabled = showsAssetView(config.inventoryView);
+  const assetViewsEnabled = showsAssetView(config.products['device-management'].inventoryView);
   const { projects, assetForDevice, addDeviceProjects, removeDeviceProject } = useFleet();
   const device = DEVICES.find((item) => item.id === deviceId) ?? null;
   const asset = device ? assetForDevice(device.id) : undefined;

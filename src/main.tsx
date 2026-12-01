@@ -5,6 +5,7 @@ import {
 import { createRoot } from 'react-dom/client';
 
 import App from './App';
+import { productThemeForPath } from './productTheme';
 import './index.css';
 
 setAssetPath(`${window.location.origin}${import.meta.env.BASE_URL}`);
@@ -16,7 +17,9 @@ if (!root) {
 }
 
 createRoot(root).render(
-  <ModusWcThemeProvider initialTheme={{ theme: 'modus-modern' }}>
+  <ModusWcThemeProvider
+    initialTheme={{ theme: productThemeForPath(window.location.pathname) }}
+  >
     <App />
   </ModusWcThemeProvider>,
 );

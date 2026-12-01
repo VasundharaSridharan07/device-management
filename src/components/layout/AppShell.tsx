@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { useExperiment } from '../../experiments/ExperimentContext';
@@ -23,6 +23,7 @@ export function AppShell() {
     ? current.value
     : selectedProductNav(product, location.pathname);
   const isMap = location.pathname === DM_MAP_PATH || location.pathname === '/';
+  const isConnectProjects = location.pathname === '/connect/projects';
   const [expanded, setExpanded] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= PUSH_LAYOUT_MIN_PX,
   );
@@ -38,21 +39,42 @@ export function AppShell() {
   }, [isPush, location.pathname]);
 
   useEffect(() => {
-    if (!location.pathname.startsWith(DM_MAP_PATH)) {
+    const allowed = new Set<string>(config.products[product.id].sideNav);
+    const currentValue =
+      product.id === 'device-management'
+        ? current.value
+        : selectedProductNav(product, location.pathname);
+    if (allowed.has(currentValue)) {
       return;
     }
 
-    const items = visibleNavItems(config.sideNav);
-    if (items.some((item) => item.value === current.value) || !items[0]) {
+    const nextPath =
+      product.id === 'device-management'
+        ? visibleNavItems(config.products['device-management'].sideNav)[0]?.path
+        : product.nav.find((item) => allowed.has(item.value))?.path;
+    if (!nextPath || nextPath === location.pathname) {
       return;
     }
 
-    navigate(items[0].path, { replace: true });
-  }, [config.sideNav, current.value, location.pathname, navigate]);
+    navigate(nextPath, { replace: true });
+  }, [config.products, current.value, location.pathname, navigate, product]);
 
   const handleToggleNav = useCallback(() => {
     setExpanded((currentExpanded) => !currentExpanded);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!isConnectProjects) {
+      return;
+    }
+
+    const main = document.getElementById('main-content');
+    if (!main) {
+      return;
+    }
+
+    main.style.marginLeft = '0';
+  }, [isConnectProjects]);
 
   const railItems = useMemo<SideNavItem[]>(() => {
     const deviceItems = PRIMARY_NAV.map((item) => ({
@@ -66,29 +88,42 @@ export function AppShell() {
     );
     return [...deviceItems, ...otherItems];
   }, []);
-  const visibleValues = new Set<string>(config.sideNav);
+  const visibleByProduct = useMemo(() => {
+    return new Map<string, ReadonlySet<string>>(
+      PRODUCTS.map((entry) => [entry.id, new Set(config.products[entry.id].sideNav)]),
+    );
+  }, [config.products]);
 
   return (
     <div className="app-shell">
-      <AppNavbar isWide={isPush} productLabel={product.label} onToggleNav={handleToggleNav} />
+      <AppNavbar
+        isWide={isPush}
+        productLabel={product.label}
+        showMainMenu={!isConnectProjects}
+        onToggleNav={handleToggleNav}
+      />
       <div className="app-shell-body">
-        <AppSideNav
-          expanded={expanded}
-          isPush={isPush}
-          activeProductId={product.id}
-          items={railItems}
-          menuLabel={product.label}
-          selected={selected}
-          visibleValues={visibleValues}
-          onExpandedChange={setExpanded}
-        />
+        {isConnectProjects ? null : (
+          <AppSideNav
+            expanded={expanded}
+            isPush={isPush}
+            activeProductId={product.id}
+            items={railItems}
+            menuLabel={product.label}
+            selected={selected}
+            visibleByProduct={visibleByProduct}
+            onExpandedChange={setExpanded}
+          />
+        )}
         <main
           id="main-content"
           tabIndex={-1}
           className={
             isMap
               ? 'map-main outline-none'
-              : 'flex flex-col gap-3 px-4 py-4 outline-none lg:px-6'
+              : isConnectProjects
+                ? 'connect-projects-main outline-none'
+                : 'flex flex-col gap-3 px-4 py-4 outline-none lg:px-6'
           }
           onClick={() => {
             if (!isPush && expanded) {

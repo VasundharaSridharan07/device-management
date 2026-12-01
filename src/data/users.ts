@@ -17,9 +17,9 @@ export type AccountUser = {
 export const ACCOUNT_USERS: readonly AccountUser[] = [
   {
     id: 'a8Km3pQ1xR7',
-    email: 'alex.rivera@trimble.com',
-    firstName: 'Alex',
-    lastName: 'Rivera',
+    email: 'vasundhara_sridharan@trimble.com',
+    firstName: 'Vasundhara',
+    lastName: 'Sridharan',
     permissions: [
       { productId: 'worksmanager', role: 'Licensed Admin' },
       { productId: 'device-management', role: 'Licensed Admin' },
@@ -29,9 +29,9 @@ export const ACCOUNT_USERS: readonly AccountUser[] = [
   },
   {
     id: 'j4Ln9cW2bH6',
-    email: 'jordan.lee@trimble.com',
-    firstName: 'Jordan',
-    lastName: 'Lee',
+    email: 'rakeshwar_t@trimble.com',
+    firstName: 'Rakeshwar',
+    lastName: 'T',
     permissions: [
       { productId: 'device-management', role: 'Product User' },
       { productId: 'connect', role: 'Product User' },

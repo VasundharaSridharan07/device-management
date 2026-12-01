@@ -1,4 +1,8 @@
+import { CONNECT_PROJECT_RAIL } from '../modules/connect/nav';
 import { isNavItemId, orderedSideNav, type NavItemId } from '../modules/device-management/nav';
+import { productById, type ProductId } from '../products';
+
+const CONNECT_RAIL_IDS = CONNECT_PROJECT_RAIL.map((item) => item.id);
 
 const STORAGE_KEY = 'devicemanagement.prototype';
 
@@ -36,11 +40,27 @@ export type InventoryView = {
   description: string;
 };
 
-export type ExperimentConfig = {
-  persona: PersonaId;
+export type DeviceManagementPrototype = {
   manageProjects: ManageProjectsVariantId;
   inventoryView: InventoryViewId;
   sideNav: NavItemId[];
+};
+
+/** Side navigation for a product that has no A/B variables yet. */
+export type ProductPrototype = {
+  sideNav: string[];
+};
+
+export type ExperimentProducts = {
+  'device-management': DeviceManagementPrototype;
+  worksmanager: ProductPrototype;
+  connect: ProductPrototype;
+  'admin-portal': ProductPrototype;
+};
+
+export type ExperimentConfig = {
+  persona: PersonaId;
+  products: ExperimentProducts;
 };
 
 export const PERSONAS: readonly Persona[] = [
@@ -51,9 +71,9 @@ export const PERSONAS: readonly Persona[] = [
     description:
       'Administers the account. Can create groups, register devices, update firmware versions, take remote control of devices, remove devices from projects, and clean up data.',
     user: {
-      avatarAlt: 'Alex Rivera',
-      email: 'alex.rivera@trimble.com',
-      name: 'Alex Rivera',
+      avatarAlt: 'Vasundhara Sridharan',
+      email: 'vasundhara_sridharan@trimble.com',
+      name: 'Vasundhara Sridharan',
     },
   },
   {
@@ -63,9 +83,9 @@ export const PERSONAS: readonly Persona[] = [
     description:
       'Works with devices already in the account. Groups and project membership stay read-only.',
     user: {
-      avatarAlt: 'Jordan Lee',
-      email: 'jordan.lee@trimble.com',
-      name: 'Jordan Lee',
+      avatarAlt: 'Rakeshwar T',
+      email: 'rakeshwar_t@trimble.com',
+      name: 'Rakeshwar T',
     },
   },
 ];
@@ -105,12 +125,37 @@ export const DEFAULT_SIDE_NAV: readonly NavItemId[] = [
   'firmware-updates',
 ];
 
-export const DEFAULT_EXPERIMENT_CONFIG: ExperimentConfig = {
-  persona: 'licensed-admin',
-  manageProjects: 'option-01',
-  inventoryView: 'device-only',
-  sideNav: [...DEFAULT_SIDE_NAV],
-};
+const OTHER_PRODUCTS = ['worksmanager', 'connect', 'admin-portal'] as const satisfies readonly Exclude<
+  ProductId,
+  'device-management'
+>[];
+
+function catalogSideNav(productId: (typeof OTHER_PRODUCTS)[number]): string[] {
+  const productNav = productById(productId).nav.map((item) => item.value);
+  if (productId !== 'connect') {
+    return productNav;
+  }
+
+  return [...productNav, ...CONNECT_RAIL_IDS];
+}
+
+export function createDefaultExperimentConfig(): ExperimentConfig {
+  return {
+    persona: 'licensed-admin',
+    products: {
+      'device-management': {
+        manageProjects: 'option-01',
+        inventoryView: 'device-only',
+        sideNav: [...DEFAULT_SIDE_NAV],
+      },
+      worksmanager: { sideNav: catalogSideNav('worksmanager') },
+      connect: { sideNav: catalogSideNav('connect') },
+      'admin-portal': { sideNav: catalogSideNav('admin-portal') },
+    },
+  };
+}
+
+export const DEFAULT_EXPERIMENT_CONFIG: ExperimentConfig = createDefaultExperimentConfig();
 
 export function personaById(id: PersonaId): Persona {
   return PERSONAS.find((persona) => persona.id === id) ?? PERSONAS[0];
@@ -142,6 +187,10 @@ function isInventoryViewId(value: unknown): value is InventoryViewId {
   return INVENTORY_VIEWS.some((view) => view.id === value);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value != null && !Array.isArray(value);
+}
+
 function sideNavFrom(value: unknown): NavItemId[] {
   if (!Array.isArray(value)) {
     return [...DEFAULT_SIDE_NAV];
@@ -156,40 +205,108 @@ function sideNavFrom(value: unknown): NavItemId[] {
   return ordered;
 }
 
+function productSideNavFrom(
+  productId: (typeof OTHER_PRODUCTS)[number],
+  value: unknown,
+): string[] {
+  const catalog = catalogSideNav(productId);
+  if (!Array.isArray(value)) {
+    return catalog;
+  }
+
+  const known = new Set(catalog);
+  const hasKnownId = value.some((id) => typeof id === 'string' && known.has(id));
+  if (!hasKnownId && value.length > 0) {
+    return catalog;
+  }
+
+  const selected = new Set(
+    value.filter((id): id is string => typeof id === 'string' && known.has(id)),
+  );
+  return catalog.filter((id) => selected.has(id));
+}
+
+/** Saved configs from before the project rail only listed Projects. Keep the full rail. */
+function connectSideNavFrom(value: unknown): string[] {
+  const hasRailId =
+    Array.isArray(value) &&
+    value.some((id) => typeof id === 'string' && CONNECT_RAIL_IDS.includes(id));
+  if (!hasRailId && (!Array.isArray(value) || value.length > 0)) {
+    return catalogSideNav('connect');
+  }
+
+  return productSideNavFrom('connect', value);
+}
+
+function deviceManagementFrom(source: Record<string, unknown> | undefined): DeviceManagementPrototype {
+  const defaults = DEFAULT_EXPERIMENT_CONFIG.products['device-management'];
+  return {
+    manageProjects: isManageProjectsVariantId(source?.manageProjects)
+      ? source.manageProjects
+      : defaults.manageProjects,
+    inventoryView: isInventoryViewId(source?.inventoryView)
+      ? source.inventoryView
+      : defaults.inventoryView,
+    sideNav: sideNavFrom(source?.sideNav),
+  };
+}
+
+function productsFrom(record: Record<string, unknown>): ExperimentProducts {
+  const nested = isRecord(record.products) ? record.products : null;
+  const deviceSource = nested ? (isRecord(nested['device-management']) ? nested['device-management'] : {}) : record;
+
+  return {
+    'device-management': deviceManagementFrom(deviceSource),
+    worksmanager: {
+      sideNav: productSideNavFrom(
+        'worksmanager',
+        nested && isRecord(nested.worksmanager) ? nested.worksmanager.sideNav : undefined,
+      ),
+    },
+    connect: {
+      sideNav: connectSideNavFrom(
+        nested && isRecord(nested.connect) ? nested.connect.sideNav : undefined,
+      ),
+    },
+    'admin-portal': {
+      sideNav: productSideNavFrom(
+        'admin-portal',
+        nested && isRecord(nested['admin-portal']) ? nested['admin-portal'].sideNav : undefined,
+      ),
+    },
+  };
+}
+
+export function orderedProductSideNav(productId: ProductId, ids: readonly string[]): string[] {
+  if (productId === 'device-management') {
+    return orderedSideNav(ids);
+  }
+
+  return productSideNavFrom(productId, ids);
+}
+
 export function loadExperimentConfig(): ExperimentConfig {
   if (typeof window === 'undefined') {
-    return DEFAULT_EXPERIMENT_CONFIG;
+    return createDefaultExperimentConfig();
   }
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return DEFAULT_EXPERIMENT_CONFIG;
+      return createDefaultExperimentConfig();
     }
 
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed == null) {
-      return DEFAULT_EXPERIMENT_CONFIG;
+    if (!isRecord(parsed)) {
+      return createDefaultExperimentConfig();
     }
 
-    const record = parsed as {
-      persona?: unknown;
-      manageProjects?: unknown;
-      inventoryView?: unknown;
-      sideNav?: unknown;
-    };
     return {
-      persona: isPersonaId(record.persona) ? record.persona : DEFAULT_EXPERIMENT_CONFIG.persona,
-      manageProjects: isManageProjectsVariantId(record.manageProjects)
-        ? record.manageProjects
-        : DEFAULT_EXPERIMENT_CONFIG.manageProjects,
-      inventoryView: isInventoryViewId(record.inventoryView)
-        ? record.inventoryView
-        : DEFAULT_EXPERIMENT_CONFIG.inventoryView,
-      sideNav: sideNavFrom(record.sideNav),
+      persona: isPersonaId(parsed.persona) ? parsed.persona : DEFAULT_EXPERIMENT_CONFIG.persona,
+      products: productsFrom(parsed),
     };
   } catch {
-    return DEFAULT_EXPERIMENT_CONFIG;
+    return createDefaultExperimentConfig();
   }
 }
 

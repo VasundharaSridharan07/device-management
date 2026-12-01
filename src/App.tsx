@@ -1,10 +1,17 @@
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { t as themeStore } from '@trimble-oss/moduswebcomponents/components/p-74_OJZLO.js';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 
 import { AppShell } from './components/layout/AppShell';
 import { FleetProvider } from './data/FleetContext';
 import { ExperimentProvider } from './experiments/ExperimentContext';
 import { AdminUsersPage } from './modules/admin-portal';
-import { ConnectProjectSettingsPage, ConnectProjectsPage } from './modules/connect';
+import {
+  ConnectDataPage,
+  ConnectProjectShell,
+  ConnectProjectsPage,
+  ConnectSectionPage,
+} from './modules/connect';
 import {
   AssetDetailsPage,
   DeviceDetailsPage,
@@ -20,6 +27,17 @@ import {
   dmSectionPath,
 } from './modules/device-management/paths';
 import { WorksManagerProjectsPage } from './modules/worksmanager';
+import { productThemeForPath } from './productTheme';
+
+function ProductTheme() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    themeStore.setTheme(productThemeForPath(pathname));
+  }, [pathname]);
+
+  return null;
+}
 
 function RedirectDeviceDetails() {
   const { deviceId = '' } = useParams();
@@ -36,6 +54,7 @@ export default function App() {
     <ExperimentProvider>
       <FleetProvider>
         <BrowserRouter basename={import.meta.env.BASE_URL}>
+          <ProductTheme />
           <Routes>
             <Route element={<AppShell />}>
               <Route path="/" element={<Navigate to={DM_MAP_PATH} replace />} />
@@ -80,7 +99,6 @@ export default function App() {
 
               <Route path="/connect" element={<Navigate to="/connect/projects" replace />} />
               <Route path="/connect/projects" element={<ConnectProjectsPage />} />
-              <Route path="/connect/:projectId/settings" element={<ConnectProjectSettingsPage />} />
 
               <Route
                 path="/admin-portal"
@@ -89,6 +107,12 @@ export default function App() {
               <Route path="/admin-portal/account/users" element={<AdminUsersPage />} />
 
               <Route path="*" element={<Navigate to={DM_MAP_PATH} replace />} />
+            </Route>
+            <Route path="/connect/:projectId" element={<ConnectProjectShell />}>
+              <Route index element={<Navigate to="data" replace />} />
+              <Route path="data" element={<ConnectDataPage />} />
+              <Route path="settings/:setting" element={<ConnectSectionPage />} />
+              <Route path=":section" element={<ConnectSectionPage />} />
             </Route>
           </Routes>
         </BrowserRouter>

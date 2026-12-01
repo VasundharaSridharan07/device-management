@@ -28,15 +28,18 @@
             mode = stored;
           }
         } catch (e) {}
+        var path = window.location.pathname.replace(/\/+$/, '') || '/';
+        var isConnect = /(?:^|\/)connect(?:\/|$)/.test(path);
+        var theme = isConnect ? 'connect' : 'modus-modern';
         var html = document.documentElement;
-        html.setAttribute('data-theme', 'modus-modern-' + mode);
+        html.setAttribute('data-theme', theme + '-' + mode);
         html.setAttribute('data-mode', mode);
         html.classList.remove('light', 'dark');
         html.classList.add(mode);
         localStorage.setItem('theme', mode);
         localStorage.setItem(
           'modus-theme-config',
-          JSON.stringify({ theme: 'modus-modern', mode: mode }),
+          JSON.stringify({ theme: theme, mode: mode }),
         );
       })();
     </script>
