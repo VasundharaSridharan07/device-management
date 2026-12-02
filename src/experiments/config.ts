@@ -51,12 +51,31 @@ export type ProductPrototype = {
   sideNav: string[];
 };
 
+export type ConnectEditionId = 'connect' | 'site-management';
+
+export type ConnectEdition = {
+  id: ConnectEditionId;
+  label: string;
+};
+
+export type ConnectSideNav = Record<ConnectEditionId, string[]>;
+
+export type ConnectPrototype = {
+  edition: ConnectEditionId;
+  sideNav: ConnectSideNav;
+};
+
 export type ExperimentProducts = {
   'device-management': DeviceManagementPrototype;
   worksmanager: ProductPrototype;
-  connect: ProductPrototype;
+  connect: ConnectPrototype;
   'admin-portal': ProductPrototype;
 };
+
+export const CONNECT_EDITIONS: readonly ConnectEdition[] = [
+  { id: 'connect', label: 'Trimble Connect' },
+  { id: 'site-management', label: 'Trimble Connect Site Management' },
+];
 
 export type ExperimentConfig = {
   persona: PersonaId;
@@ -139,6 +158,46 @@ function catalogSideNav(productId: (typeof OTHER_PRODUCTS)[number]): string[] {
   return [...productNav, ...CONNECT_RAIL_IDS];
 }
 
+/** On the checklist for both editions. Unchecked in the Trimble Connect default. */
+const CONNECT_OPTIONAL_RAIL_IDS = [
+  'devices',
+  'settings-site-configurations',
+  'settings-mixed-fleet',
+] as const;
+
+const SITE_MANAGEMENT_SIDE_NAV = [
+  'projects',
+  'explorer',
+  'views',
+  'activity',
+  'bcf-topics',
+  'field-data',
+  'team',
+  'devices',
+  'settings-project-details',
+  'settings-site-configurations',
+  'settings-mixed-fleet',
+  'settings-units',
+] as const;
+
+function connectDefaultSideNav(edition: ConnectEditionId): string[] {
+  const catalog = catalogSideNav('connect');
+  if (edition === 'site-management') {
+    const selected = new Set<string>(SITE_MANAGEMENT_SIDE_NAV);
+    return catalog.filter((id) => selected.has(id));
+  }
+
+  const optional = new Set<string>(CONNECT_OPTIONAL_RAIL_IDS);
+  return catalog.filter((id) => !optional.has(id));
+}
+
+function connectSideNavRecord(): ConnectSideNav {
+  return {
+    connect: connectDefaultSideNav('connect'),
+    'site-management': connectDefaultSideNav('site-management'),
+  };
+}
+
 export function createDefaultExperimentConfig(): ExperimentConfig {
   return {
     persona: 'licensed-admin',
@@ -149,7 +208,7 @@ export function createDefaultExperimentConfig(): ExperimentConfig {
         sideNav: [...DEFAULT_SIDE_NAV],
       },
       worksmanager: { sideNav: catalogSideNav('worksmanager') },
-      connect: { sideNav: catalogSideNav('connect') },
+      connect: { edition: 'connect', sideNav: connectSideNavRecord() },
       'admin-portal': { sideNav: catalogSideNav('admin-portal') },
     },
   };
@@ -226,16 +285,24 @@ function productSideNavFrom(
   return catalog.filter((id) => selected.has(id));
 }
 
-/** Saved configs from before the project rail only listed Projects. Keep the full rail. */
-function connectSideNavFrom(value: unknown): string[] {
-  const hasRailId =
-    Array.isArray(value) &&
-    value.some((id) => typeof id === 'string' && CONNECT_RAIL_IDS.includes(id));
-  if (!hasRailId && (!Array.isArray(value) || value.length > 0)) {
-    return catalogSideNav('connect');
+/** Saved configs from before the project rail only listed Projects. Keep the Trimble Connect default. */
+function connectSideNavFrom(value: unknown, edition: ConnectEditionId): string[] {
+  const fallback = connectDefaultSideNav(edition);
+  if (!Array.isArray(value)) {
+    return fallback;
   }
 
-  return productSideNavFrom('connect', value);
+  const hasRailId = value.some((id) => typeof id === 'string' && CONNECT_RAIL_IDS.includes(id));
+  if (!hasRailId && value.length > 0) {
+    return connectDefaultSideNav('connect');
+  }
+
+  const catalog = catalogSideNav('connect');
+  const known = new Set(catalog);
+  const selected = new Set(
+    value.filter((id): id is string => typeof id === 'string' && known.has(id)),
+  );
+  return catalog.filter((id) => selected.has(id));
 }
 
 function deviceManagementFrom(source: Record<string, unknown> | undefined): DeviceManagementPrototype {
@@ -251,6 +318,39 @@ function deviceManagementFrom(source: Record<string, unknown> | undefined): Devi
   };
 }
 
+function connectFrom(source: Record<string, unknown> | undefined): ConnectPrototype {
+  const stored = source?.sideNav;
+  // Trimble Connect is the segment the app loads on. Switching still saves the other list.
+  const edition = 'connect' as const;
+  if (isRecord(stored)) {
+    return {
+      edition,
+      sideNav: {
+        connect: connectSideNavFrom(stored.connect, 'connect'),
+        'site-management': connectSideNavFrom(stored['site-management'], 'site-management'),
+      },
+    };
+  }
+
+  return {
+    edition,
+    sideNav: {
+      connect: connectSideNavFrom(stored, 'connect'),
+      'site-management': connectDefaultSideNav('site-management'),
+    },
+  };
+}
+
+/** Side nav checks for the edition currently selected on Connect. */
+export function activeProductSideNav(config: ExperimentConfig, productId: ProductId): readonly string[] {
+  if (productId === 'connect') {
+    const connect = config.products.connect;
+    return connect.sideNav[connect.edition];
+  }
+
+  return config.products[productId].sideNav;
+}
+
 function productsFrom(record: Record<string, unknown>): ExperimentProducts {
   const nested = isRecord(record.products) ? record.products : null;
   const deviceSource = nested ? (isRecord(nested['device-management']) ? nested['device-management'] : {}) : record;
@@ -263,11 +363,7 @@ function productsFrom(record: Record<string, unknown>): ExperimentProducts {
         nested && isRecord(nested.worksmanager) ? nested.worksmanager.sideNav : undefined,
       ),
     },
-    connect: {
-      sideNav: connectSideNavFrom(
-        nested && isRecord(nested.connect) ? nested.connect.sideNav : undefined,
-      ),
-    },
+    connect: connectFrom(nested && isRecord(nested.connect) ? nested.connect : undefined),
     'admin-portal': {
       sideNav: productSideNavFrom(
         'admin-portal',

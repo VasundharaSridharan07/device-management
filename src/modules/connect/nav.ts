@@ -30,6 +30,7 @@ export const CONNECT_PROJECT_RAIL: readonly ConnectRailItem[] = [
   },
   { id: 'todo', value: 'todo', label: 'ToDo', icon: 'check', group: 'section' },
   { id: 'team', value: 'team', label: 'Team', icon: 'people_group', group: 'section' },
+  { id: 'devices', value: 'devices', label: 'Devices', icon: 'in_field_device', group: 'section' },
   {
     id: 'property-set-libraries',
     value: 'property-set-libraries',
@@ -43,6 +44,20 @@ export const CONNECT_PROJECT_RAIL: readonly ConnectRailItem[] = [
     value: 'project-details',
     label: 'Project Details',
     icon: 'view_grid',
+    group: 'settings',
+  },
+  {
+    id: 'settings-site-configurations',
+    value: 'site-configurations',
+    label: 'Site Configurations',
+    icon: 'gears',
+    group: 'settings',
+  },
+  {
+    id: 'settings-mixed-fleet',
+    value: 'mixed-fleet-settings',
+    label: 'Mixed Fleet Settings',
+    icon: 'delivery_truck',
     group: 'settings',
   },
   {

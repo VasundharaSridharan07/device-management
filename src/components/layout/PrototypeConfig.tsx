@@ -1,5 +1,6 @@
 import {
   ModusWcButton,
+  ModusWcButtonGroup,
   ModusWcCheckbox,
   ModusWcDivider,
   ModusWcIcon,
@@ -14,9 +15,12 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import {
+  CONNECT_EDITIONS,
   INVENTORY_VIEWS,
   MANAGE_PROJECTS_VARIANTS,
   PERSONAS,
+  activeProductSideNav,
+  type ConnectEditionId,
   type InventoryViewId,
   type ManageProjectsVariantId,
   type PersonaId,
@@ -62,6 +66,47 @@ type ChecklistItem = {
   group?: string;
 };
 
+function SideNavChecklist({
+  items,
+  productId,
+  selected,
+  onToggle,
+}: {
+  items: readonly ChecklistItem[];
+  productId: ProductId;
+  selected: readonly string[];
+  onToggle: (id: string) => (event: CustomEvent<InputEvent>) => void;
+}) {
+  return items.map((item, index) => {
+    const showGroup = Boolean(item.group) && item.group !== items[index - 1]?.group;
+    return (
+      <div key={item.value}>
+        {showGroup ? (
+          <ModusWcTypography
+            customClass="app-muted"
+            hierarchy="p"
+            label={item.group ?? ''}
+            size="sm"
+            weight="semibold"
+          >
+            <span>{item.group}</span>
+          </ModusWcTypography>
+        ) : null}
+        <div className="prototype-config-choice">
+          <ModusWcCheckbox
+            aria-label={item.label}
+            inputId={`prototype-side-nav-${productId}-${item.value}`}
+            label={item.label}
+            size="sm"
+            value={selected.some((id) => id === item.value)}
+            onInputChange={onToggle(item.value)}
+          />
+        </div>
+      </div>
+    );
+  });
+}
+
 function checklistItems(productId: ProductId): ChecklistItem[] {
   if (productId === 'device-management') {
     return PRIMARY_NAV.map((item) => ({ value: item.value, label: item.label }));
@@ -85,10 +130,43 @@ function checklistItems(productId: ProductId): ChecklistItem[] {
   ];
 }
 
+function ConnectEditionToggle({
+  edition,
+  onChange,
+}: {
+  edition: ConnectEditionId;
+  onChange: (edition: ConnectEditionId) => void;
+}) {
+  return (
+    <div className="prototype-config-edition">
+      <ModusWcButtonGroup
+        aria-label="Trimble Connect product"
+        color="tertiary"
+        selectionType="single"
+        variant="outlined"
+        onButtonGroupClick={(event) => {
+          const label = event.detail.button.textContent?.trim();
+          const match = CONNECT_EDITIONS.find((item) => item.label === label);
+          if (match) {
+            onChange(match.id);
+          }
+        }}
+      >
+        {CONNECT_EDITIONS.map((item) => (
+          <ModusWcButton key={item.id} pressed={edition === item.id} size="sm">
+            <span>{item.label}</span>
+          </ModusWcButton>
+        ))}
+      </ModusWcButtonGroup>
+    </div>
+  );
+}
+
 function ProductSettingsPanel({ productId }: { productId: ProductId }) {
-  const { config, setManageProjects, setInventoryView, setSideNav } = useExperiment();
+  const { config, setManageProjects, setInventoryView, setConnectEdition, setSideNav } =
+    useExperiment();
   const isDeviceManagement = productId === 'device-management';
-  const sideNav = config.products[productId].sideNav;
+  const sideNav = activeProductSideNav(config, productId);
   const navItems = checklistItems(productId);
 
   const selectVariant = (variant: ManageProjectsVariantId) => (event: CustomEvent<InputEvent>) => {
@@ -198,47 +276,70 @@ function ProductSettingsPanel({ productId }: { productId: ProductId }) {
       </fieldset>
       <ModusWcDivider />
       <fieldset className="prototype-config-group">
-        <legend>
-          <ModusWcTypography hierarchy="h3" label="Side navigation" size="sm" weight="semibold">
-            Side navigation
-          </ModusWcTypography>
-        </legend>
-        <ModusWcTypography
-          customClass="app-muted"
-          hierarchy="p"
-          label="Checked items appear in this order."
-          size="sm"
-        >
-          Checked items appear in this order.
-        </ModusWcTypography>
-        {navItems.map((item, index) => {
-          const showGroup = Boolean(item.group) && item.group !== navItems[index - 1]?.group;
-          return (
-            <div key={item.value}>
-              {showGroup ? (
+        <legend className={productId === 'connect' ? 'prototype-config-nav-legend' : undefined}>
+          {productId === 'connect' ? (
+            <div className="prototype-config-nav-header">
+              <div className="prototype-config-nav-heading">
+                <ModusWcTypography hierarchy="h3" label="Side navigation" size="sm" weight="semibold">
+                  Side navigation
+                </ModusWcTypography>
                 <ModusWcTypography
                   customClass="app-muted"
                   hierarchy="p"
-                  label={item.group ?? ''}
+                  label="Checked items appear in this order."
                   size="sm"
-                  weight="semibold"
                 >
-                  <span>{item.group}</span>
+                  Checked items appear in this order.
                 </ModusWcTypography>
-              ) : null}
-              <div className="prototype-config-choice">
-                <ModusWcCheckbox
-                  aria-label={item.label}
-                  inputId={`prototype-side-nav-${productId}-${item.value}`}
-                  label={item.label}
-                  size="sm"
-                  value={sideNav.some((id) => id === item.value)}
-                  onInputChange={toggleSideNav(item.value)}
-                />
               </div>
+              <ConnectEditionToggle
+                edition={config.products.connect.edition}
+                onChange={setConnectEdition}
+              />
             </div>
-          );
-        })}
+          ) : (
+            <ModusWcTypography hierarchy="h3" label="Side navigation" size="sm" weight="semibold">
+              Side navigation
+            </ModusWcTypography>
+          )}
+        </legend>
+        {productId === 'connect' ? null : (
+          <ModusWcTypography
+            customClass="app-muted"
+            hierarchy="p"
+            label="Checked items appear in this order."
+            size="sm"
+          >
+            Checked items appear in this order.
+          </ModusWcTypography>
+        )}
+        {productId === 'connect' ? (
+          <div className="prototype-config-nav-columns">
+            <div className="prototype-config-nav-column">
+              <SideNavChecklist
+                items={navItems.filter((item) => item.group !== 'Settings')}
+                productId={productId}
+                selected={sideNav}
+                onToggle={toggleSideNav}
+              />
+            </div>
+            <div className="prototype-config-nav-column">
+              <SideNavChecklist
+                items={navItems.filter((item) => item.group === 'Settings')}
+                productId={productId}
+                selected={sideNav}
+                onToggle={toggleSideNav}
+              />
+            </div>
+          </div>
+        ) : (
+          <SideNavChecklist
+            items={navItems}
+            productId={productId}
+            selected={sideNav}
+            onToggle={toggleSideNav}
+          />
+        )}
       </fieldset>
     </div>
   );
