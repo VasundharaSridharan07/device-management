@@ -7,6 +7,7 @@ import {
   orderedProductSideNav,
   saveExperimentConfig,
   type ExperimentConfig,
+  type ConnectEditionId,
   type InventoryViewId,
   type ManageProjectsVariantId,
   type PersonaId,
@@ -17,6 +18,7 @@ type ExperimentContextValue = {
   setPersona: (persona: PersonaId) => void;
   setManageProjects: (variant: ManageProjectsVariantId) => void;
   setInventoryView: (inventoryView: InventoryViewId) => void;
+  setConnectEdition: (edition: ConnectEditionId) => void;
   setSideNav: (productId: ProductId, sideNav: readonly string[]) => void;
   resetExperimentConfig: () => void;
 };
@@ -75,9 +77,45 @@ export function ExperimentProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const setConnectEdition = useCallback((edition: ConnectEditionId) => {
+    setConfig((current) => {
+      const next: ExperimentConfig = {
+        ...current,
+        products: {
+          ...current.products,
+          connect: {
+            ...current.products.connect,
+            edition,
+          },
+        },
+      };
+      saveExperimentConfig(next);
+      return next;
+    });
+  }, []);
+
   const setSideNav = useCallback((productId: ProductId, sideNav: readonly string[]) => {
     const ordered = orderedProductSideNav(productId, sideNav);
     setConfig((current) => {
+      if (productId === 'connect') {
+        const edition = current.products.connect.edition;
+        const next: ExperimentConfig = {
+          ...current,
+          products: {
+            ...current.products,
+            connect: {
+              ...current.products.connect,
+              sideNav: {
+                ...current.products.connect.sideNav,
+                [edition]: ordered,
+              },
+            },
+          },
+        };
+        saveExperimentConfig(next);
+        return next;
+      }
+
       const product = current.products[productId];
       const next: ExperimentConfig = {
         ...current,
@@ -103,10 +141,19 @@ export function ExperimentProvider({ children }: { children: ReactNode }) {
       setPersona,
       setManageProjects,
       setInventoryView,
+      setConnectEdition,
       setSideNav,
       resetExperimentConfig,
     }),
-    [config, resetExperimentConfig, setInventoryView, setManageProjects, setPersona, setSideNav],
+    [
+      config,
+      resetExperimentConfig,
+      setConnectEdition,
+      setInventoryView,
+      setManageProjects,
+      setPersona,
+      setSideNav,
+    ],
   );
 
   return <ExperimentContext.Provider value={value}>{children}</ExperimentContext.Provider>;

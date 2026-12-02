@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
+import { activeProductSideNav } from '../../experiments/config';
 import { useExperiment } from '../../experiments/ExperimentContext';
 import { useViewportWidth } from '../../hooks/useViewportWidth';
 import { navFromPath, PRIMARY_NAV, visibleNavItems } from '../../modules/device-management/nav';
@@ -39,7 +40,7 @@ export function AppShell() {
   }, [isPush, location.pathname]);
 
   useEffect(() => {
-    const allowed = new Set<string>(config.products[product.id].sideNav);
+    const allowed = new Set<string>(activeProductSideNav(config, product.id));
     const currentValue =
       product.id === 'device-management'
         ? current.value
@@ -90,7 +91,7 @@ export function AppShell() {
   }, []);
   const visibleByProduct = useMemo(() => {
     return new Map<string, ReadonlySet<string>>(
-      PRODUCTS.map((entry) => [entry.id, new Set(config.products[entry.id].sideNav)]),
+      PRODUCTS.map((entry) => [entry.id, new Set(activeProductSideNav(config, entry.id))]),
     );
   }, [config.products]);
 
