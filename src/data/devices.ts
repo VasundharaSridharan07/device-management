@@ -32,14 +32,25 @@ export type DeviceProjectAssignment = {
 
 export type DeviceConnectivity = 'on' | 'off';
 
+export type RemoteAccessStatus =
+  | 'available'
+  | 'needsRegistration'
+  | 'needsUpgrade'
+  | 'offline'
+  | 'notApplicable';
+
 export type Device = {
   id: string;
   name: string;
   model: string;
+  description: string;
+  category: DeviceCategory;
   serialNumber: string;
   currentFirmware: string;
   availableFirmware: string;
   lastUpdated: string;
+  lastReported: string;
+  remoteAccessStatus: RemoteAccessStatus;
   approximateLocation: string;
   latitude: string;
   longitude: string;
@@ -59,9 +70,21 @@ const CATEGORIES = [
   { id: 'additional-gnss', label: 'Additional GNSS and surveying equipment' },
 ] as const;
 
-type DeviceCategory = (typeof CATEGORIES)[number]['label'];
+export type DeviceCategory = (typeof CATEGORIES)[number]['label'];
 
 const CATEGORY_LABELS = new Set<string>(CATEGORIES.map((category) => category.label));
+
+const REMOTE_ACCESS_STATUSES = new Set<RemoteAccessStatus>([
+  'available',
+  'needsRegistration',
+  'needsUpgrade',
+  'offline',
+  'notApplicable',
+]);
+
+function isRemoteAccessStatus(value: string): value is RemoteAccessStatus {
+  return REMOTE_ACCESS_STATUSES.has(value as RemoteAccessStatus);
+}
 
 function isServerLocationId(value: string): value is ServerLocationId {
   return SERVER_LOCATION_IDS.has(value);
@@ -93,6 +116,9 @@ function loadDevices(): LoadedDevice[] {
     }
     if (!isConnectivity(record.connectivity)) {
       throw new Error(`Unknown connectivity for ${record.deviceId}: ${record.connectivity}`);
+    }
+    if (!isRemoteAccessStatus(record.remoteAccessStatus)) {
+      throw new Error(`Unknown remote access status for ${record.deviceId}: ${record.remoteAccessStatus}`);
     }
     if (record.remoteAccessSupported !== 'yes' && record.remoteAccessSupported !== 'no') {
       throw new Error(`Unknown remote access support for ${record.deviceId}`);
@@ -128,10 +154,14 @@ function loadDevices(): LoadedDevice[] {
         id: record.deviceId,
         name: record.deviceName,
         model: record.deviceModel,
+        description: record.description,
+        category: record.category,
         serialNumber: record.serialNumber,
         currentFirmware: record.fieldSoftware,
         availableFirmware: record.availableFirmware,
         lastUpdated: record.lastReported,
+        lastReported: record.lastReported,
+        remoteAccessStatus: record.remoteAccessStatus,
         approximateLocation: record.lastKnownLocation.label,
         latitude: String(record.lastKnownLocation.latitude),
         longitude: String(record.lastKnownLocation.longitude),
@@ -152,6 +182,12 @@ function loadDevices(): LoadedDevice[] {
 const LOADED_DEVICES = loadDevices();
 
 export const DEVICES: Device[] = LOADED_DEVICES.map((item) => item.device);
+
+export function devicesForProject(projectId: string): Device[] {
+  return DEVICES.filter((device) =>
+    device.projects.some((assignment) => assignment.projectId === projectId),
+  );
+}
 
 export const INITIAL_GROUPS: DeviceGroup[] = CATEGORIES.map((category) => ({
   id: category.id,
