@@ -26,7 +26,7 @@ import {
   deviceDetailsPath,
   dmSectionPath,
 } from './modules/device-management/paths';
-import { WorksManagerProjectsPage } from './modules/worksmanager';
+import { WorksManagerDevicesPage, WorksManagerProjectsPage } from './modules/worksmanager';
 import { productThemeForPath } from './productTheme';
 
 function ProductTheme() {
@@ -96,6 +96,10 @@ export default function App() {
                 element={<Navigate to="/worksmanager/projects" replace />}
               />
               <Route path="/worksmanager/projects" element={<WorksManagerProjectsPage />} />
+              <Route
+                path="/worksmanager/projects/:projectId/devices"
+                element={<WorksManagerDevicesPage />}
+              />
 
               <Route path="/connect" element={<Navigate to="/connect/projects" replace />} />
               <Route path="/connect/projects" element={<ConnectProjectsPage />} />

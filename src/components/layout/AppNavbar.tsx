@@ -90,9 +90,13 @@ export function AppNavbar({
                   aria-current={current ? 'page' : undefined}
                   aria-label={product.label}
                   color="tertiary"
+                  disabled={product.id === 'worksmanager' || product.id === 'admin-portal'}
                   size="sm"
                   variant="borderless"
                   onButtonClick={() => {
+                    if (product.id === 'worksmanager' || product.id === 'admin-portal') {
+                      return;
+                    }
                     navigate(product.homePath);
                     setAppsMenuOpen(false);
                   }}

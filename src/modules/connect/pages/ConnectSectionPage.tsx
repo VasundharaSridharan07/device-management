@@ -1,13 +1,18 @@
 import { ModusWcCard, ModusWcTypography } from '@trimble-oss/moduswebcomponents-react';
 import { useParams } from 'react-router-dom';
 
+import { ProjectDevicesPage } from '../../project-devices';
 import { connectSectionLabel, connectSettingsLabel } from '../nav';
 import { ProjectDetailsPage } from './ProjectDetailsPage';
 
 export function ConnectSectionPage() {
-  const { section = '', setting = '' } = useParams();
+  const { projectId = '', section = '', setting = '' } = useParams();
   if (setting === 'project-details') {
     return <ProjectDetailsPage />;
+  }
+
+  if (section === 'devices') {
+    return <ProjectDevicesPage product="connect" projectId={projectId} />;
   }
 
   const knownLabel = connectSettingsLabel(setting) ?? connectSectionLabel(section);
